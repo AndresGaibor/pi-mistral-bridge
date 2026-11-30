@@ -156,6 +156,51 @@ describe('config loading and merge', () => {
   });
 });
 
+describe('config locations across hosts (Pi and omp)', () => {
+  it('reads the omp agent directory and lets it win over the legacy Pi one', () => {
+    const { home, cwd } = makeSandbox();
+    writeGlobal(home, JSON.stringify({ providerName: 'legacy-pi-name', debug: true }));
+    const ompDir = join(home, '.omp', 'agent');
+    mkdirSync(ompDir, { recursive: true });
+    writeFileSync(
+      join(ompDir, 'mistral-bridge.json'),
+      JSON.stringify({ providerName: 'omp-name' })
+    );
+    const config = load(cwd, home);
+    expect(config.providerName).toBe('omp-name');
+    expect(config.debug).toBe(true); // a key only the legacy file sets survives
+  });
+
+  it('lets PI_CODING_AGENT_DIR win over both agent directories', () => {
+    const { root, home, cwd } = makeSandbox();
+    writeGlobal(home, JSON.stringify({ providerName: 'legacy-pi-name' }));
+    const envDir = join(root, 'agent-env');
+    mkdirSync(envDir, { recursive: true });
+    writeFileSync(
+      join(envDir, 'mistral-bridge.json'),
+      JSON.stringify({ providerName: 'env-name' })
+    );
+    vi.stubEnv('PI_CODING_AGENT_DIR', envDir);
+    try {
+      expect(load(cwd, home).providerName).toBe('env-name');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('lets the project .omp file win over the project .pi file', () => {
+    const { home, cwd } = makeSandbox();
+    writeProject(cwd, JSON.stringify({ providerName: 'project-pi-name' }));
+    const ompProject = join(cwd, '.omp');
+    mkdirSync(ompProject, { recursive: true });
+    writeFileSync(
+      join(ompProject, 'mistral-bridge.json'),
+      JSON.stringify({ providerName: 'project-omp-name' })
+    );
+    expect(load(cwd, home).providerName).toBe('project-omp-name');
+  });
+});
+
 describe('config validation', () => {
   it('throws a clear error on a wrong-typed top-level key, naming file and key', () => {
     const { home, cwd } = makeSandbox();

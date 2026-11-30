@@ -2,21 +2,19 @@
  * Bridge configuration.
  *
  * The bridge owns exactly one config file pair (AGENTS.md §6): a global
- * `~/.pi/agent/mistral-bridge.json` and an optional project override
- * `.pi/mistral-bridge.json` (relative to the Pi session cwd), merged
- * project-over-global. Loading is strictly read-only: the bridge never
- * writes Pi-owned files (models.json, settings.json, ...) and never reads
- * anything under `~/.vibe/` — Vibe's authentication is Vibe's business
- * (AGENTS.md §14).
+ * `mistral-bridge.json` in the host agent directory and an optional project
+ * override relative to the session cwd, merged project-over-global. Both hosts
+ * are read, Pi's `~/.pi/agent` first and omp's `~/.omp/agent` second (plus
+ * `PI_CODING_AGENT_DIR` last, which both hosts honour), so one file works
+ * under either host — see src/paths.ts. Loading is strictly read-only: the
+ * bridge never writes Pi-owned files (models.json, settings.json, ...) and
+ * never reads anything under `~/.vibe/` — Vibe's authentication is Vibe's
+ * business (AGENTS.md §14).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-
-/** Path parts of the global config, relative to the home directory. */
-export const GLOBAL_CONFIG_PATH_PARTS = ['.pi', 'agent', 'mistral-bridge.json'] as const;
-/** Path parts of the project override, relative to the project cwd. */
-export const PROJECT_CONFIG_PATH_PARTS = ['.pi', 'mistral-bridge.json'] as const;
+import { CONFIG_FILE_NAME, globalConfigDirs, projectConfigDirs } from './paths.ts';
 
 export const DEFAULT_VIBE_ACP_PATH = 'vibe-acp';
 /**
@@ -287,23 +285,23 @@ function deepFreeze<T>(value: T): T {
 }
 
 /**
- * Loads the bridge config: global `<home>/.pi/agent/mistral-bridge.json`, then
- * the project override `<cwd>/.pi/mistral-bridge.json` merged over it, with
- * defaults for everything unset. The result is deeply frozen. Read-only: no
- * file is ever created or modified, and nothing under `~/.vibe/` is read.
+ * Loads the bridge config: every global `mistral-bridge.json` (legacy
+ * `~/.pi/agent` first, host-native `~/.omp/agent`, then
+ * `PI_CODING_AGENT_DIR`), then the project overrides (`.pi` then `.omp`)
+ * merged over it, with defaults for everything unset. The result is deeply
+ * frozen. Read-only: no file is ever created or modified, and nothing under
+ * `~/.vibe/` is read.
  */
 export function loadConfig(cwd: string, options: LoadConfigOptions = {}): BridgeConfig {
   const home = options.home ?? homedir();
   const warn = options.onWarn ?? defaultWarn;
   const draft: ConfigDraft = {};
 
-  const globalPath = join(home, ...GLOBAL_CONFIG_PATH_PARTS);
-  const globalRaw = readConfigFile(globalPath);
-  if (globalRaw !== undefined) applyLayer(draft, globalRaw, globalPath, warn);
-
-  const projectPath = join(cwd, ...PROJECT_CONFIG_PATH_PARTS);
-  const projectRaw = readConfigFile(projectPath);
-  if (projectRaw !== undefined) applyLayer(draft, projectRaw, projectPath, warn);
+  for (const dir of [...globalConfigDirs(home), ...projectConfigDirs(cwd)]) {
+    const path = join(dir, CONFIG_FILE_NAME);
+    const raw = readConfigFile(path);
+    if (raw !== undefined) applyLayer(draft, raw, path, warn);
+  }
 
   const config: BridgeConfig = {
     vibeAcpPath: draft.vibeAcpPath ?? DEFAULT_VIBE_ACP_PATH,

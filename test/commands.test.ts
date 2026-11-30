@@ -185,6 +185,9 @@ describe('formatDoctorReport', () => {
     const projectConfig = join(CWD, '.pi', 'mistral-bridge.json');
     expect(report).toContain(`${globalConfig} (absent)`);
     expect(report).toContain(`${projectConfig} (absent)`);
+    // omp's host-native locations are read too, after the legacy Pi ones
+    expect(report).toContain(`${join(HOME, '.omp', 'agent', 'mistral-bridge.json')} (absent)`);
+    expect(report).toContain(`${join(CWD, '.omp', 'mistral-bridge.json')} (absent)`);
     expect(report).toContain('ask_vibe: enabled (default mode ask, autoApprove off)');
     expect(report).toContain('debug log: off');
     expect(report).toContain('discovery: ok 5 s ago — 2 model(s) registered');

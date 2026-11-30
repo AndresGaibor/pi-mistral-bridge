@@ -43,7 +43,7 @@
  * stores a key, AGENTS.md §14).
  */
 import type { ExtensionAPI, ProviderConfig } from '@earendil-works/pi-coding-agent';
-import { getBuiltinProviders } from '@earendil-works/pi-ai/providers/all';
+import { HOST_CATALOG } from './host-catalog.ts';
 import { DEFAULT_PROVIDER_NAME, loadConfig, type BridgeConfig } from './config.ts';
 import type { SpawnChildFn } from './acp-client.ts';
 import { registerBridgeCommands } from './commands.ts';
@@ -90,12 +90,12 @@ export const BRIDGE_API_KEY = 'not-used';
  * `pi.registerProvider` REPLACES the named provider's model list, so
  * registering an already-registered name would shadow it. The ExtensionAPI
  * has no provider-listing method, so the reserved set is resolved at RUNTIME
- * from pi-ai's public builtin catalog (`@earendil-works/pi-ai/providers/all`,
- * a documented package subpath — no private reach-through), plus `mistral`
+ * from the host's public builtin catalog (src/host-catalog.ts: omp's package
+ * root, Pi's `@earendil-works/pi-ai/providers/all` subpath), plus `mistral`
  * explicitly in case the catalog ever changes.
  */
 export function reservedProviderNames(): ReadonlySet<string> {
-  return new Set<string>([...getBuiltinProviders(), PI_BUILTIN_MISTRAL_PROVIDER]);
+  return new Set<string>([...HOST_CATALOG.providerNames(), PI_BUILTIN_MISTRAL_PROVIDER]);
 }
 
 /** Test/deps injection for {@link registerMistralProvider}. */

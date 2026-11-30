@@ -26,11 +26,11 @@
  */
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import * as acp from '@agentclientprotocol/sdk';
 import type { Usage } from '@earendil-works/pi-ai';
+import { defaultDebugLogDir as resolveDebugLogDir } from './paths.ts';
 import {
   ACP_CLIENT_NAME,
   MODEL_CONFIG_OPTION_ID,
@@ -143,11 +143,9 @@ const defaultSpawnChild: SpawnChildFn = (command, args, env, cwd) =>
 
 // --------------------------------------------------------------- debug log
 
-/** Default debug log dir: `~/.pi/agent/logs/mistral-bridge/` (AGENTS.md §15). */
-export const DEBUG_LOG_DIR_PARTS = ['.pi', 'agent', 'logs', 'mistral-bridge'] as const;
-
+/** Default debug log dir: `<host agent dir>/logs/mistral-bridge/` (AGENTS.md §15). */
 export function defaultDebugLogDir(): string {
-  return join(homedir(), ...DEBUG_LOG_DIR_PARTS);
+  return resolveDebugLogDir();
 }
 
 const REDACTED = '<redacted>';

@@ -19,13 +19,15 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import type { ExtensionAPI, ExtensionCommandContext } from '@earendil-works/pi-coding-agent';
-import {
-  GLOBAL_CONFIG_PATH_PARTS,
-  PROJECT_CONFIG_PATH_PARTS,
-  type BridgeConfig,
-} from './config.ts';
+import type { BridgeConfig } from './config.ts';
 import type { DiscoveryOutcome } from './models.ts';
 import type { BridgeMessageType } from './notify.ts';
+import {
+  CONFIG_FILE_NAME,
+  defaultDebugLogDir,
+  globalConfigDirs,
+  projectConfigDirs,
+} from './paths.ts';
 
 /** Command names (Pi resolves them as `/mistral-bridge.doctor` …). */
 export const DOCTOR_COMMAND = 'mistral-bridge.doctor';
@@ -99,10 +101,10 @@ export function configFileStates(
   home: string,
   cwd: string
 ): Array<{ path: string; present: boolean }> {
-  return [
-    { path: join(home, ...GLOBAL_CONFIG_PATH_PARTS), present: false },
-    { path: join(cwd, ...PROJECT_CONFIG_PATH_PARTS), present: false },
-  ].map((entry) => ({ ...entry, present: existsSync(entry.path) }));
+  return [...globalConfigDirs(home), ...projectConfigDirs(cwd)].map((dir) => {
+    const path = join(dir, CONFIG_FILE_NAME);
+    return { path, present: existsSync(path) };
+  });
 }
 
 /** Remediation hint for the current state (empty when everything looks fine). */
@@ -141,7 +143,7 @@ export function formatDoctorReport(input: DoctorReportInput): string {
           })`
         : 'disabled'
     }`,
-    `debug log: ${config.debug ? 'on (~/.pi/agent/logs/mistral-bridge/, redacted)' : 'off'}`,
+    `debug log: ${config.debug ? `on (${defaultDebugLogDir()}, redacted)` : 'off'}`,
     `timeouts: tool ${config.toolPreTimeoutMs} ms, abort ${config.abortWatchdogMs} ms, ` +
       `discovery ${config.discoveryTimeoutMs} ms, startup ${config.startupDiscoveryTimeoutMs} ms, ` +
       `idle ${config.processIdleTimeoutMs} ms, refresh ${config.modelRefreshIntervalMs} ms`,

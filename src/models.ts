@@ -42,7 +42,6 @@
  */
 import type { ProviderModelConfig } from '@earendil-works/pi-coding-agent';
 import type * as acp from '@agentclientprotocol/sdk';
-import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all';
 import {
   AcpClientError,
   defaultDebugLogDir,
@@ -50,6 +49,7 @@ import {
   type SpawnChildFn,
 } from './acp-client.ts';
 import type { BridgeConfig } from './config.ts';
+import { HOST_CATALOG } from './host-catalog.ts';
 
 /** Pi's builtin provider name that the bridge must never register or shadow (AGENTS.md §6). */
 export const PI_BUILTIN_MISTRAL_PROVIDER = 'mistral';
@@ -214,11 +214,6 @@ export async function discoverModels(options: DiscoverModelsOptions): Promise<Di
     clearTimeout(timer);
     if (options.signal) options.signal.removeEventListener('abort', onExternalAbort);
   }
-}
-
-/** Pi's own builtin registry of the `mistral` provider — the §9 enrichment source (read-only generated catalog, no network). */
-function defaultBuiltinModels(): readonly RegistryModel[] {
-  return getBuiltinModels(PI_BUILTIN_MISTRAL_PROVIDER);
 }
 
 export interface ModelCatalogOptions {
@@ -507,9 +502,11 @@ export class ModelCatalog {
     return merged;
   }
 
-  /** Pi registry lookup, memoized (the builtin catalog is static per process). */
+  /** Host registry lookup, memoized (the builtin catalog is static per process). */
   private registryLookup(): readonly RegistryModel[] {
-    this.registry ??= (this.options.builtinModels ?? defaultBuiltinModels)();
+    this.registry ??= this.options.builtinModels
+      ? this.options.builtinModels()
+      : HOST_CATALOG.models(PI_BUILTIN_MISTRAL_PROVIDER);
     return this.registry;
   }
 }

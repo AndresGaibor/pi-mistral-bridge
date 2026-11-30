@@ -55,13 +55,20 @@ to Pi's builtin HTTP provider — **not** to this bridge. Use
 ## Requirements
 
 - [Pi](https://github.com/earendil-works/pi) (the `pi` coding agent) with its
-  extension API, Node.js >= 22.19.
+  extension API, Node.js >= 22.19 — or [omp](https://github.com/omp), which
+  ships the same extension API.
 - The official Mistral Vibe CLI installed and signed in:
   `uv tool install mistral-vibe` (or your preferred installer), then
   `vibe-acp --setup` to authenticate. The bridge spawns `vibe-acp` from your
   `PATH` by default.
 
 ## Install
+
+The bridge runs on **Pi** and on **omp** (the `omp` coding agent, which ships
+the Pi extension API). The package declares both hosts' entry points
+(`pi.extensions` and `omp.extensions`).
+
+### Pi
 
 From npm:
 
@@ -78,6 +85,27 @@ pi install ./pi-mistral-bridge   # or an absolute path to the checkout
 ```
 
 Restart or `/reload` Pi afterwards.
+
+### omp
+
+```bash
+omp plugin link /path/to/pi-mistral-bridge   # local checkout
+```
+
+`omp plugin list` shows it as `@anierbeck/pi-mistral-bridge`. The linked
+checkout must be built (`npm run build`) — the plugin loads
+`dist/index.js`.
+
+For a one-off run without linking:
+
+```bash
+omp -e /path/to/pi-mistral-bridge/dist/index.js
+```
+
+omp loads the extension from the linked package's `omp.extensions` entry; the
+host's own `@earendil-works/pi-ai` package (with its bundled provider
+catalog) is used for the provider-name guard and the model-capability
+enrichment.
 
 ## Quick start
 
@@ -183,11 +211,17 @@ prefix for quota errors. See
 
 ## Configuration
 
-The bridge reads two JSON files; the project file overrides the global one
-key by key:
+The bridge reads one global and one project JSON file; the project file
+overrides the global one key by key. Both hosts are read, so the same file
+works under Pi and under omp:
 
-- `~/.pi/agent/mistral-bridge.json` — global (user-level)
-- `.pi/mistral-bridge.json` — project-level, relative to the project root
+- `~/.pi/agent/mistral-bridge.json` — global (Pi), then
+  `~/.omp/agent/mistral-bridge.json` — global (omp), then
+  `$PI_CODING_AGENT_DIR/mistral-bridge.json` (both hosts honour this
+  variable). Later files override earlier ones key by key.
+- `.pi/mistral-bridge.json` — project-level (Pi), then
+  `.omp/mistral-bridge.json` — project-level (omp), relative to the
+  project root.
 
 All keys are optional. Unknown keys produce a warning on stderr and are
 ignored; invalid values are a hard error that names the file and the key.
@@ -199,7 +233,7 @@ ignored; invalid values are a hard error that names the file and the key.
 | `askVibe.enabled`       | `true`        | Whether the `ask_vibe` tool is registered.                                                                                                                                |
 | `askVibe.defaultMode`   | `"ask"`       | Default `mode` for `ask_vibe`: one of `ask`, `plan`, `edit`.                                                                                                               |
 | `askVibe.autoApprove`   | `false`       | Auto-approve Vibe permission requests in AskVibe mode. Off by default; without a UI, permission requests are always rejected regardless.                                    |
-| `debug`                 | `false`       | Write a JSONL debug log of the raw ACP traffic to `~/.pi/agent/logs/mistral-bridge/` (authorization headers and tokens redacted). Off by default.                          |
+| `debug`                 | `false`       | Write a JSONL debug log of the raw ACP traffic to `<host agent dir>/logs/mistral-bridge/` (authorization headers and tokens redacted). Off by default.                          |
 | `processIdleTimeoutMs`  | `600000`      | Idle `vibe-acp` processes in the per-model pool are reaped after this many milliseconds.                                                                                   |
 | `toolPreTimeoutMs`      | `55000`       | Pre-emptive timeout for Pi tools executed in provider mode. Must not exceed `60000` (Vibe's hard per-turn budget); larger values are a config error.                        |
 | `abortWatchdogMs`       | `5000`        | After an abort (`session/cancel`), a prompt still unresolved after this many milliseconds kills the `vibe-acp` child and marks the session for rebuild.                   |
@@ -238,8 +272,8 @@ to anything under Vibe's own directory.
   OAuth tokens, keychain entries, auth files). It identifies itself honestly in
   the ACP handshake as `pi-mistral-bridge` with its real version.
 - Debug logs are written only when `debug: true`, under
-  `~/.pi/agent/logs/mistral-bridge/`, with authorization headers and tokens
-  redacted.
+  `<host agent dir>/logs/mistral-bridge/` (`~/.pi/agent` under Pi,
+  `~/.omp/agent` under omp), with authorization headers and tokens redacted.
 - All `vibe-acp` child processes are cleaned up on Pi session shutdown, on
   abort, and on extension reload — no orphaned processes.
 
@@ -251,6 +285,9 @@ to anything under Vibe's own directory.
   Behaviour of other Vibe versions is unverified.
 - Pi 1.7.0, `@agentclientprotocol/sdk` 2.9.1, `@modelcontextprotocol/sdk`
   1.32.2, Node.js >= 22.19.
+- omp 19.4.0 (the Pi extension API as shipped by omp): extension load, model
+  discovery, provider registration and a full turn on
+  `mistral-bridge/deepseek-v4-1-flash-1017` verified.
 
 ## Troubleshooting
 
@@ -274,7 +311,8 @@ to anything under Vibe's own directory.
   `mistral-bridge.json at …: "toolPreTimeoutMs" must not exceed 60000 ms …`.
   Unknown keys only warn (`pi-mistral-bridge: unknown key "…" (ignored)`).
 - **Debugging**: set `"debug": true`, reproduce, then inspect the redacted
-  JSONL log under `~/.pi/agent/logs/mistral-bridge/`.
+  JSONL log under `<host agent dir>/logs/mistral-bridge/` (the doctor report
+  prints the exact path).
 
 ## Development
 
