@@ -14,7 +14,10 @@ Semantic Versioning.
 - Host builtin catalog loader (`src/host-catalog.ts`): the catalog is read from
   the package root (omp) with a lazy fallback to Pi's `providers/all` subpath,
   so a static import can no longer take the whole extension down under omp.
-
+- Provider timings: every streamed assistant message now carries `ttft` and
+  `duration` (plus `durationMs`, the name Pi 1.7's types declare), so omp's
+  settled token-rate readout (`usage.output / duration`) and latency displays
+  work for bridge models instead of staying empty.
 - `/mistral-bridge.doctor` renders one sanitized diagnostic report inside Pi:
   provider name, `vibe-acp` command, which config files exist, the effective
   timeouts and `ask_vibe`/debug state, the registered models with their Vibe
