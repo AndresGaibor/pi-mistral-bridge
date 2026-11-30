@@ -736,6 +736,7 @@ export class MistralProvider {
     }
     switch (event.type) {
       case 'text_delta': {
+        this.stampTimings(turn.message, false);
         if (turn.openThinking !== null) this.closeThinking(live);
         if (turn.openText === null) {
           turn.message.content.push({ type: 'text', text: '' });
@@ -757,6 +758,7 @@ export class MistralProvider {
         return;
       }
       case 'thinking_delta': {
+        this.stampTimings(turn.message, false);
         if (turn.openText !== null) this.closeText(live);
         if (turn.openThinking === null) {
           turn.message.content.push({ type: 'thinking', thinking: '' });
@@ -820,6 +822,24 @@ export class MistralProvider {
     turn.openThinking = null;
   }
 
+  /**
+   * Records the provider timings the hosts read. Pi 1.7's stream wrapper
+   * stamps `durationMs` itself; omp's pi-ai expects every provider to stamp
+   * `duration`/`ttft` (it seeds a settled turn's tokens/s from
+   * `usage.output / duration`, src/utils/token-rate.ts), so the bridge sets
+   * both names and one build serves both hosts. `??=` keeps the start of a
+   * corrective-retry turn.
+   */
+  private stampTimings(message: AssistantMessage, settled: boolean): void {
+    const timings = message as AssistantMessage & { duration?: number; ttft?: number };
+    const elapsed = Date.now() - message.timestamp;
+    timings.ttft ??= elapsed;
+    if (settled) {
+      timings.duration ??= elapsed;
+      message.durationMs ??= elapsed;
+    }
+  }
+
   private emit(live: LiveTurn, event: AssistantMessageEvent): void {
     live.current.stream.push(event);
   }
@@ -859,6 +879,7 @@ export class MistralProvider {
       this.emit(live, { type: 'toolcall_end', contentIndex, toolCall, partial: turn.message });
     }
     turn.message.stopReason = 'toolUse';
+    this.stampTimings(turn.message, true);
     this.emit(live, { type: 'done', reason: 'toolUse', message: turn.message });
     turn.ended = true;
     turn.stream.end();
@@ -885,6 +906,7 @@ export class MistralProvider {
     this.closeText(live);
     this.closeThinking(live);
     state.pendingToolBatch = null;
+    this.stampTimings(turn.message, true);
 
     if (failure !== null) {
       const error = failure instanceof AcpClientError ? failure : classifyAcpError(failure);
@@ -1021,6 +1043,7 @@ export class MistralProvider {
     state.dirty = true;
     message.stopReason = 'aborted';
     message.errorMessage = errorMessage;
+    this.stampTimings(message, true);
     stream.push({ type: 'error', reason: 'aborted', error: message });
     stream.end();
   }

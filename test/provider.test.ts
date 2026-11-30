@@ -319,6 +319,14 @@ describe('MistralProvider.streamSimple: text turn + delta reuse (ADR-0003)', () 
         'done',
       ]);
       expect(first.message.stopReason).toBe('stop');
+      // provider timings omp turns into a settled token rate and a latency readout
+      // (omp's pi-ai declares duration/ttft; Pi 1.7's types only have durationMs
+      // and its stream wrapper stamps it, so read them through a cast)
+      const timings = first.message as typeof first.message & { duration?: number; ttft?: number };
+      expect(typeof timings.duration).toBe('number');
+      expect(timings.duration).toBeGreaterThanOrEqual(0);
+      expect(typeof timings.ttft).toBe('number');
+      expect(timings.ttft).toBeGreaterThanOrEqual(0);
       expect(first.message.content).toEqual([
         { type: 'thinking', thinking: 'let me think' },
         { type: 'text', text: 'Hello world' },
@@ -513,6 +521,10 @@ describe('MistralProvider.streamSimple: tool turn (park/resume, ADR-0002)', () =
         'done',
       ]);
       expect(first.message.stopReason).toBe('toolUse');
+      // the parked message carries its timing too (it is delivered to Pi)
+      const parked = first.message as typeof first.message & { duration?: number };
+      expect(typeof parked.duration).toBe('number');
+      expect(parked.duration).toBeGreaterThanOrEqual(0);
       const toolCalls = first.message.content.filter((b) => b.type === 'toolCall');
       expect(toolCalls).toHaveLength(1);
       const call = toolCalls[0];
